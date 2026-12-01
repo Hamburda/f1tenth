@@ -113,6 +113,26 @@ class MPC(Node):
         self.create_timer(1.0,self.publish_path)
 
         self.config = mpc_config()
+        # limitele și ponderile ca parametri, ca să se poată regla din comandă fără build
+        # (valorile implicite sunt cele din mpc_config)
+        self.declare_parameter('max_speed', self.config.MAX_SPEED)
+        self.declare_parameter('max_accel', self.config.MAX_ACCEL)
+        self.declare_parameter('q_xy', 13.5)
+        self.declare_parameter('q_v', 5.5)
+        self.declare_parameter('q_yaw', 13.0)
+        self.declare_parameter('r_steer', 100.0)
+        self.declare_parameter('rd_steer', 100.0)
+        self.declare_parameter('max_decel', -1.0)  # frânarea maximă; negativ = la fel ca max_accel
+        self.declare_parameter('horizon', self.config.TK)  # numărul de pași de predicție (× 0.1 s)
+        p = lambda name: self.get_parameter(name).value
+        self.config.MAX_SPEED = p('max_speed')
+        self.config.MAX_ACCEL = p('max_accel')
+        self.max_decel = p('max_decel') if p('max_decel') > 0 else self.config.MAX_ACCEL
+        self.config.TK = int(p('horizon'))
+        self.config.Qk = np.diag([p('q_xy'), p('q_xy'), p('q_v'), p('q_yaw')])
+        self.config.Qfk = self.config.Qk.copy()
+        self.config.Rk = np.diag([0.01, p('r_steer')])
+        self.config.Rdk = np.diag([0.01, p('rd_steer')])
         self.odelta = None
         self.oa = None
         self.init_flag = 0
@@ -262,6 +282,9 @@ class MPC(Node):
         # Initialize reference vectors
         self.x0k = cvxpy.Parameter((self.config.NXK,))
         self.x0k.value = np.zeros((self.config.NXK,))
+        # ultimul viraj trimis efectiv, ca planul nou să nu înceapă cu un salt față de el
+        self.dprev_k = cvxpy.Parameter()
+        self.dprev_k.value = 0.0
 
         # Initialize reference trajectory parameter
         self.ref_traj_k = cvxpy.Parameter((self.config.NXK, self.config.TK + 1))
@@ -350,9 +373,13 @@ class MPC(Node):
         constraints += [self.xk[:, 0] == self.x0k]
         constraints += [self.xk[2,:]<=self.config.MAX_SPEED]
         constraints += [self.xk[2,:]>=self.config.MIN_SPEED]
-        constraints += [cvxpy.abs(self.uk[0,:])<=self.config.MAX_ACCEL]
+        constraints += [self.uk[0,:]<=self.config.MAX_ACCEL]
+        constraints += [self.uk[0,:]>=-self.max_decel]
         constraints += [cvxpy.abs(self.uk[1,:])<=self.config.MAX_STEER]
         constraints += [cvxpy.abs(self.uk[1,1:]-self.uk[1,:-1])<= self.config.MAX_DSTEER * self.config.DTK]
+        # legătura cu virajul trimis la tura trecută: limită de viteză a volanului + cost pe salt (ca Rd)
+        constraints += [cvxpy.abs(self.uk[1,0]-self.dprev_k)<= self.config.MAX_DSTEER * self.config.DTK]
+        objective += self.config.Rdk[1,1] * cvxpy.square(self.uk[1,0]-self.dprev_k)
         # TODO: Constraint part 2:
         #       Add constraints on steering, change in steering angle
         #       cannot exceed steering angle speed limit. Should be based on:
@@ -465,6 +492,7 @@ class MPC(Node):
 
     def mpc_prob_solve(self, ref_traj, path_predict, x0):
         self.x0k.value = x0
+        self.dprev_k.value = 0.0 if self.odelta is None else float(self.odelta[0])
 
         A_block = []
         B_block = []

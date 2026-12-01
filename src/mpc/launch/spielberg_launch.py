@@ -14,10 +14,21 @@ from launch_ros.actions import Node
 # src/mpc_node.cpp: name the one you wrote
 EXECUTABLE = 'mpc_node.py'
 
-# `track` tells the skeleton which waypoints to load; add this track's values
-# for the other parameters your node declares, e.g. 'max_speed': 6.0, or give
-# it a full .yaml config file
-PARAMETERS = {'track': 'spielberg'}
+# cea mai bună configurație pe Spielberg (raceline safe 0.6): ~40.0 s pe tur, fără atingeri
+# (toate rulările în docs/rezultate_mpc.md); start în sim.yaml: 14.76, 3.35, -2.851
+PARAMETERS = {
+    'track': 'spielberg',
+    # profilul de viteză
+    'vmax': 12.0,
+    'vmin': 3.0,
+    'a_lat': 7.0,
+    'a_brake': 3.0,
+    'a_acc': 3.0,
+    # limitele și ponderile MPC
+    'max_speed': 13.0,
+    'max_accel': 6.0,
+    'q_v': 15.0,
+}
 
 
 def generate_launch_description():

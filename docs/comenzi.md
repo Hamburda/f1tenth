@@ -30,6 +30,17 @@ ros2 launch pure_pursuit levine_launch.py         # levine_blocked, 4 m/s consta
 ros2 launch pure_pursuit levine_obs_launch.py     # levine_obs, 2 m/s constant
 ```
 
+## MPC (Lab 7)
+Build: `colcon build --packages-select mpc && source install/setup.bash`
+```bash
+ros2 launch mpc spielberg_launch.py      # Spielberg, raceline safe 0.6, cea mai bună configurație, ~40.0 s
+```
+Reglaj fără launch file (aceiași parametri; în Foxglove se vede topicul `/mpc/markers`):
+```bash
+ros2 run mpc mpc_node.py --ros-args -p track:=spielberg -p vmax:=12.0 -p max_speed:=13.0 -p a_lat:=7.0 -p a_brake:=3.0 -p a_acc:=3.0 -p max_accel:=6.0 -p q_v:=15.0
+```
+Alți parametri: `q_xy`, `q_yaw`, `r_steer`, `rd_steer`, `max_decel`, `horizon` (vezi `docs/rezultate_mpc.md`).
+
 ## Harta și startul, în `src/f1tenth_gym_ros/config/sim.yaml`
 Launch file-ul trebuie să se potrivească cu harta pornită în simulator. Valorile cu punct zecimal (`-12.0`, nu `-12`).
 
