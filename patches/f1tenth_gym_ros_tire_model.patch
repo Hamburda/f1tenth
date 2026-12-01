@@ -1,0 +1,27 @@
+diff --git a/f1tenth_gym_ros/gym_bridge.py b/f1tenth_gym_ros/gym_bridge.py
+index ca4e37b..d9f252f 100644
+--- a/f1tenth_gym_ros/gym_bridge.py
++++ b/f1tenth_gym_ros/gym_bridge.py
+@@ -285,6 +285,7 @@ class GymBridge(Node):
+         self.declare_parameter('kb_teleop', True)
+         self.declare_parameter('scale', 1.0)
+         self.declare_parameter('vehicle_params', 'f1tenth')
++        self.declare_parameter('tire_model', 'linear')
+         self.declare_parameter('async_mode', True)
+         # Flag to know whether to publish the sim time or not
+         # Has to be different than use_sim_time so we can still use real time to trigger timer callbacks
+@@ -325,6 +326,14 @@ class GymBridge(Node):
+             self.vehicle_params = get_f1fifth_vehicle_parameters()
+         else:
+             raise ValueError('vehicle_params should be either f1tenth, fullscale, or f1fifth.')
++        # local addition (rares): tire model of the ST dynamics, 'linear' (original) or 'pacejka'
++        # (lateral force saturates at mu*F_z, reduced by the friction circle)
++        tire_model = self.get_parameter('tire_model').value
++        if tire_model == 'pacejka':
++            self.vehicle_params = self.vehicle_params.with_updates(tire_model=1.0)
++        elif tire_model != 'linear':
++            raise ValueError("tire_model should be either 'linear' or 'pacejka'.")
++        self.get_logger().info(f'tire model: {tire_model}')
+         self.wheel_radius = WHEEL_RADIUS * VEHICLE_MESH_SCALE[vehicle_params_key]
+ 
+         scale = self.get_parameter('scale').value

@@ -41,6 +41,22 @@ ros2 run mpc mpc_node.py --ros-args -p track:=spielberg -p vmax:=12.0 -p max_spe
 ```
 Alți parametri: `q_xy`, `q_yaw`, `r_steer`, `rd_steer`, `max_decel`, `horizon` (vezi `docs/rezultate_mpc.md`).
 
+## MPC neliniar cu model dinamic (pachetul `mpcc`, acados)
+Build: `colcon build --packages-select mpcc && source install/setup.bash`
+```bash
+ros2 run mpcc validate_model                  # modelul dinamic față de simulator (5 scenarii)
+ros2 launch mpcc spielberg_nmpc_launch.py     # Spielberg, cea mai rapidă configurație cu anvelope liniare (~27.0 s)
+```
+Reglaj (markere în Foxglove pe `/nmpc/markers`; rezultatele în `docs/rezultate_nmpc.md`):
+```bash
+ros2 run mpcc nmpc_node --ros-args -p track:=spielberg -p vmax:=12.0 -p a_lat:=10.0 -p a_brake:=3.0 -p a_acc:=3.0
+```
+Alți parametri: `N`, `tf`, `w_xy`, `w_psi`, `w_v`, `w_v_delta`, `w_a`, `a_max`, `a_min`, `speed_mode`, `vehicle` (`f1tenth` / `fullscale`).
+
+## Anvelopele simulatorului
+În `sim.yaml`, `tire_model: 'linear'` (originalul) sau `'pacejka'` (plafonate la μ·F_z, realist; modificare locală,
+vezi `patches/README.md`). După schimbare: `colcon build` complet și repornești simulatorul.
+
 ## Harta și startul, în `src/f1tenth_gym_ros/config/sim.yaml`
 Launch file-ul trebuie să se potrivească cu harta pornită în simulator. Valorile cu punct zecimal (`-12.0`, nu `-12`).
 

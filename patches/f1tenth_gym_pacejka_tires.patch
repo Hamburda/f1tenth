@@ -1,0 +1,62 @@
+diff --git a/f1tenth_gym/envs/dynamic_models/__init__.py b/f1tenth_gym/envs/dynamic_models/__init__.py
+index 7b022de..4bb662c 100644
+--- a/f1tenth_gym/envs/dynamic_models/__init__.py
++++ b/f1tenth_gym/envs/dynamic_models/__init__.py
+@@ -128,6 +128,9 @@ class VehicleParameters:
+     tire_r_vy4: float = math.nan
+     tire_r_vy5: float = math.nan
+     tire_r_vy6: float = math.nan
++    # local addition (rares): tire model of the ST kernel, read at index TIRE_MODEL_INDEX.
++    # 0 = linear (original), 1 = simplified Pacejka with friction limit mu*F_z and friction circle
++    tire_model: float = 0.0
+ 
+     def with_updates(self, **updates: float) -> "VehicleParameters":
+         return replace(self, **updates)
+diff --git a/f1tenth_gym/envs/dynamic_models/single_track.py b/f1tenth_gym/envs/dynamic_models/single_track.py
+index 681c2c4..ce41b1a 100644
+--- a/f1tenth_gym/envs/dynamic_models/single_track.py
++++ b/f1tenth_gym/envs/dynamic_models/single_track.py
+@@ -3,6 +3,11 @@ from numba import njit
+ 
+ from .utils import steering_constraint, accl_constraints
+ 
++# local addition (rares): position of VehicleParameters.tire_model in the flat params array,
++# and the Pacejka shape factor of the saturating tire
++TIRE_MODEL_INDEX = 88
++PACEJKA_C = 1.5
++
+ @njit(cache=True)
+ def vehicle_dynamics_st(x: np.ndarray, u_init: np.ndarray, params: np.ndarray) -> np.ndarray:
+     """
+@@ -125,6 +130,31 @@ def vehicle_dynamics_st(x: np.ndarray, u_init: np.ndarray, params: np.ndarray) -
+                 BETA_DOT,  # BETA_DOT
+             ]
+         )
++    elif params[TIRE_MODEL_INDEX] > 0.5:
++        # local addition (rares): same single-track equations, but each axle's lateral force saturates.
++        # Simplified Pacejka F_y = D sin(C atan(B alpha)), with B = C_S / C so the slope at alpha = 0
++        # equals the linear tire's (mu C_S F_z), and peak D = mu F_z reduced by the friction circle
++        # (the share of grip used by the longitudinal acceleration).
++        lwb = lf + lr
++        F_zf = m * (g * lr - ACCL * h) / lwb
++        F_zr = m * (g * lf + ACCL * h) / lwb
++        alpha_f = DELTA - BETA - lf * PSI_DOT / V
++        alpha_r = -BETA + lr * PSI_DOT / V
++        long_share = min((ACCL / (mu * g)) ** 2, 0.99)
++        circle = np.sqrt(1.0 - long_share)
++        F_yf = mu * F_zf * circle * np.sin(PACEJKA_C * np.arctan(C_Sf / PACEJKA_C * alpha_f))
++        F_yr = mu * F_zr * circle * np.sin(PACEJKA_C * np.arctan(C_Sr / PACEJKA_C * alpha_r))
++        f = np.array(
++            [
++                V * np.cos(PSI + BETA),  # X_DOT
++                V * np.sin(PSI + BETA),  # Y_DOT
++                STEER_VEL,  # DELTA_DOT
++                ACCL,  # V_DOT
++                PSI_DOT,  # PSI_DOT
++                (lf * F_yf - lr * F_yr) / I,  # PSI_DOT_DOT
++                (F_yf + F_yr) / (m * V) - PSI_DOT,  # BETA_DOT
++            ]
++        )
+     else:
+         # system dynamics
+         glr = g * lr - ACCL * h
