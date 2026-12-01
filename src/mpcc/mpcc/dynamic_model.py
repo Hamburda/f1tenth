@@ -29,6 +29,8 @@ F1TENTH = {
     'm': 3.74,      # masa [kg]
     'I': 0.04712,   # momentul de inerție la rotire [kg m^2]
     'g': 9.81,
+    'tire': 'linear',  # 'linear' sau 'pacejka', ca tire_model din sim.yaml
+    'pacejka_C': 1.5,  # factorul de formă Pacejka (același ca în simulator)
 }
 
 FULLSCALE = {
@@ -41,7 +43,14 @@ FULLSCALE = {
     'm': 1225.8878467253344,
     'I': 1538.8533713561394,
     'g': 9.81,
+    'tire': 'linear',
+    'pacejka_C': 1.5,
 }
+
+
+def with_tire(p, tire):
+    """O copie a parametrilor p cu alt model de anvelopă ('linear' sau 'pacejka')."""
+    return {**p, 'tire': tire}
 
 
 def f_dyn(x, u, p):

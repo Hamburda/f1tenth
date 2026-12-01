@@ -12,7 +12,7 @@ from f1tenth_gym.envs.dynamic_models import (
 )
 from f1tenth_gym.envs.dynamic_models.single_track import vehicle_dynamics_st
 
-from mpcc.dynamic_model import F1TENTH, FULLSCALE, make_function
+from mpcc.dynamic_model import F1TENTH, FULLSCALE, make_function, with_tire
 
 DT = 0.01
 NAMES = ['X', 'Y', 'delta', 'v', 'psi', 'r', 'beta']
@@ -30,6 +30,16 @@ SCENARIOS = [
      [0, 0, 0, 8.0, 0, 0, 0], lambda t: [0.8 * np.sin(2 * np.pi * t), 0.0], 2.0),
     ('mașina mare, 20 m/s, frânare în curbă', FULLSCALE, FULLSCALE_VEHICLE_PARAMETERS,
      [0, 0, 0.03, 20.0, 0, 0, 0], lambda t: [0.05, -3.0], 3.0),
+    # anvelope Pacejka (tire_model 'pacejka' în sim.yaml): la limită forța laterală se plafonează
+    ('Pacejka: curbă la limită, 8 m/s', with_tire(F1TENTH, 'pacejka'),
+     F1TENTH_VEHICLE_PARAMETERS.with_updates(tire_model=1.0),
+     [0, 0, 0, 8.0, 0, 0, 0], lambda t: [0.4 if t < 0.25 else 0.0, 0.0], 1.5),
+    ('Pacejka: frânare în curbă, −6 m/s²', with_tire(F1TENTH, 'pacejka'),
+     F1TENTH_VEHICLE_PARAMETERS.with_updates(tire_model=1.0),
+     [0, 0, 0.08, 9.0, 0, 0, 0], lambda t: [0.0, -6.0], 1.0),
+    ('Pacejka: mașina mare, 20 m/s', with_tire(FULLSCALE, 'pacejka'),
+     FULLSCALE_VEHICLE_PARAMETERS.with_updates(tire_model=1.0),
+     [0, 0, 0.0, 20.0, 0, 0, 0], lambda t: [0.15 if t < 0.5 else 0.0, 0.0], 2.0),
 ]
 
 

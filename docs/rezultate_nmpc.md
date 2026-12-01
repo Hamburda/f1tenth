@@ -43,6 +43,15 @@ deci aici există o nepotrivire model–realitate, ca pe mașina reală.
 
 | controller | configurație | tur [s] | atingeri | obs. |
 |---|---|---|---|---|
+| NMPC (model cu anvelope liniare) | vmax 20, a_lat 10, a_brake 5, a_acc 5 | – | multe | alunecă și lovește în curba de la (−12…−15, 39…44); după impact solverul eșuează (status 4) |
+| NMPC (model cu anvelope liniare) | vmax 20, a_lat 8, a_brake 5, a_acc 5 | 33.06 / **32.90** | ? | |
+| pure pursuit | `spielberg_launch.py` (vmax 12, a_lat 7.5, a_brake 3, a_acc 4) | – | – | se rotește înainte de a doua curbă |
+| MPC cinematic | `spielberg_launch.py` (vmax 12, a_lat 7.0, a_brake 3, a_acc 3) | – | – | se rotește înainte de a doua curbă |
+
+Observație: pure pursuit și MPC-ul cinematic trimit viteza-țintă direct, iar regulatorul de viteză al simulatorului
+frânează atunci cu ~9 m/s², indiferent de a_brake din profil. Transferul de sarcină descarcă spatele cu ~40%, iar
+cu anvelope plafonate spatele scapă la intrarea în curbă (supravirare la frânare). NMPC-ul trimite viteza astfel
+încât simulatorul să frâneze exact cât a planificat (speed_mode 'inverse') și are transferul de sarcină în model.
 
 ## Probleme rezolvate pe parcurs
 - Ghicirea inițială implicită a acados are v = 0, unde modelul dinamic (termenii 1/v) nu e definit, iar solverul se bloca. Rezolvat punând ghicirea pe starea curentă, cu v ≥ 1 m/s.
