@@ -2,6 +2,7 @@
 
     ros2 launch mpcc spielberg_nmpc_launch.py
 
+Cere tire_model: 'linear' în sim.yaml. Cu 'pacejka' alunecă: folosește spielberg_nmpc_pacejka_launch.py.
 Start în sim.yaml: 14.76, 3.35, -2.851. Markere în Foxglove pe /nmpc/markers.
 """
 from launch import LaunchDescription

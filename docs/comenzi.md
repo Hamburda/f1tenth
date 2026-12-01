@@ -1,5 +1,13 @@
 # Comenzi de rulare (pure pursuit)
 
+## Lucru de pe Mac (prin SSH + Tailscale)
+- VS Code pe Mac, extensia Remote - SSH → `Connect to Host` → `rares@rares-rog-strix` → folderul `/home/rares/f1tenth`.
+- Claude Code: în terminalul din VS Code, `cd ~/f1tenth && claude --continue` (închide întâi sesiunea de pe laptop).
+- Simulatorul: cu `open_foxglove:=false`; în VS Code, tab-ul Ports → forward `8765`; pe Mac, app.foxglove.dev →
+  Foxglove WebSocket → `ws://localhost:8765`. Layout: `src/f1tenth_gym_ros/config/foxglove/gym_bridge_foxglove.json`
+  (Download din VS Code, apoi Import from file în Foxglove).
+- Fără VS Code, tunelul pentru Foxglove: `ssh -L 8765:localhost:8765 rares@rares-rog-strix`.
+
 ## Terminal 1: simulatorul
 ```bash
 cd ~/f1tenth && source .venv/bin/activate && source /opt/ros/jazzy/setup.bash && source install/setup.bash
@@ -45,7 +53,8 @@ Alți parametri: `q_xy`, `q_yaw`, `r_steer`, `rd_steer`, `max_decel`, `horizon` 
 Build: `colcon build --packages-select mpcc && source install/setup.bash`
 ```bash
 ros2 run mpcc validate_model                  # modelul dinamic față de simulator (5 scenarii)
-ros2 launch mpcc spielberg_nmpc_launch.py     # Spielberg, cea mai rapidă configurație cu anvelope liniare (~27.0 s)
+ros2 launch mpcc spielberg_nmpc_launch.py           # anvelope 'linear' în sim.yaml, ~27.0 s
+ros2 launch mpcc spielberg_nmpc_pacejka_launch.py   # anvelope 'pacejka' în sim.yaml, ~32.9 s
 ```
 Reglaj (markere în Foxglove pe `/nmpc/markers`; rezultatele în `docs/rezultate_nmpc.md`):
 ```bash
