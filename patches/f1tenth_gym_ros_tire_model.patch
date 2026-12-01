@@ -1,5 +1,5 @@
 diff --git a/f1tenth_gym_ros/gym_bridge.py b/f1tenth_gym_ros/gym_bridge.py
-index ca4e37b..d9f252f 100644
+index ca4e37b..a91f514 100644
 --- a/f1tenth_gym_ros/gym_bridge.py
 +++ b/f1tenth_gym_ros/gym_bridge.py
 @@ -285,6 +285,7 @@ class GymBridge(Node):
@@ -15,7 +15,7 @@ index ca4e37b..d9f252f 100644
          else:
              raise ValueError('vehicle_params should be either f1tenth, fullscale, or f1fifth.')
 +        # local addition (rares): tire model of the ST dynamics, 'linear' (original) or 'pacejka'
-+        # (lateral force saturates at mu*F_z, reduced by the friction circle)
++        # (lateral force saturates at mu*F_z; no combined slip)
 +        tire_model = self.get_parameter('tire_model').value
 +        if tire_model == 'pacejka':
 +            self.vehicle_params = self.vehicle_params.with_updates(tire_model=1.0)

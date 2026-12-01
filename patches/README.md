@@ -5,7 +5,7 @@ Modificările făcute în el sunt salvate aici ca patch-uri, ca rezultatele să 
 
 | patch | repo | versiunea de bază | ce face |
 |---|---|---|---|
-| `f1tenth_gym_pacejka_tires.patch` | `src/f1tenth_gym_ros/f1tenth_gym` | `ec3b1a4` | adaugă `tire_model` în `VehicleParameters` și o variantă a modelului ST cu anvelope Pacejka simplificate: forța laterală se plafonează la μ·F_z (redus de cercul de frecare), cu aceeași pantă în origine ca anvelopa liniară |
+| `f1tenth_gym_pacejka_tires.patch` | `src/f1tenth_gym_ros/f1tenth_gym` | `ec3b1a4` | adaugă `tire_model` în `VehicleParameters` și o variantă a modelului ST cu anvelope Pacejka simplificate: forța laterală se plafonează la μ·F_z, cu aceeași pantă în origine ca anvelopa liniară; fără alunecare combinată (cercul de frecare) |
 | `f1tenth_gym_ros_tire_model.patch` | `src/f1tenth_gym_ros` | `2c01981` | parametrul `tire_model` (`'linear'` sau `'pacejka'`) în bridge, citit din `config/sim.yaml` |
 
 Aplicare, după clonarea simulatorului:

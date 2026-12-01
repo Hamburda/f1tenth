@@ -34,8 +34,10 @@ simulator, nu ce ar putea face o mașină reală. Varianta realistă de comparat
 ## Simulator cu anvelope realiste (`tire_model: 'pacejka'`)
 
 Modificare locală a simulatorului (patch-uri și explicații în `patches/`): forța laterală
-F_y = D·sin(C·atan(B·α)), cu C = 1.5, B = C_S/C (aceeași pantă în origine ca anvelopa liniară) și
-D = μ·F_z·√(1 − (a/(μ·g))²) (cercul de frecare). Verificare în regim staționar, F1TENTH: accelerația laterală
+F_y = D·sin(C·atan(B·α)), cu C = 1.5, B = C_S/C (aceeași pantă în origine ca anvelopa liniară) și D = μ·F_z.
+Fără alunecare combinată: o primă variantă cu cercul de frecare, D = μ·F_z·√(1 − (a/(μ·g))²), făcea toate
+controllerele să alunece „ca pe gheață”, pentru că regulatorul de viteză al simulatorului frânează și accelerează
+în impulsuri de ~9 m/s², care consumau aproape toată aderența. Verificare în regim staționar, F1TENTH: accelerația laterală
 maximă stabilă e ~9.9 m/s² (μ·g ≈ 10.3); peste, mașina derapează și se rotește. Modelul din MPC rămâne liniar,
 deci aici există o nepotrivire model–realitate, ca pe mașina reală.
 
