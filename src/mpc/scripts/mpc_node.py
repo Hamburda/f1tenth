@@ -7,8 +7,9 @@ import cvxpy
 import numpy as np
 import rclpy
 from ackermann_msgs.msg import AckermannDrive, AckermannDriveStamped
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, Point
 from nav_msgs.msg import Odometry
+from visualization_msgs.msg import Marker
 from rclpy.node import Node
 from rclpy.executors import ExternalShutdownException
 from scipy.linalg import block_diag
@@ -51,7 +52,7 @@ class mpc_config:
     MIN_STEER: float = -0.4189  # maximum steering angle [rad]
     MAX_STEER: float = 0.4189  # maximum steering angle [rad]
     MAX_DSTEER: float = np.deg2rad(180.0)  # maximum steering speed [rad/s]
-    MAX_SPEED: float = 6.0  # maximum speed [m/s]
+    MAX_SPEED: float = 10.0  # maximum speed [m/s]
     MIN_SPEED: float = 0.0  # minimum backward speed [m/s]
     MAX_ACCEL: float = 3.0  # maximum acceleration [m/ss]
 
@@ -105,6 +106,12 @@ class MPC(Node):
         yaw=np.arctan2(dy,dx)
         self.waypoints = np.column_stack((x,y,v,yaw))
 
+        # markere pentru Foxglove: traseul (republicat la 1 s), referința pe orizont și predicția MPC
+        self.marker_pub=self.create_publisher(Marker,'/mpc/markers',10)
+        self.path_marker=self.make_line_marker(0,x,y,0.0,0.6,1.0)
+        self.path_marker.points.append(self.path_marker.points[0])  # închide bucla
+        self.create_timer(1.0,self.publish_path)
+
         self.config = mpc_config()
         self.odelta = None
         self.oa = None
@@ -156,14 +163,30 @@ class MPC(Node):
         return kappa
 
     def odom_callback(self, odom_msg):
-        pass
         # TODO: extract pose from ROS msg
-        vehicle_state = None
+        qx=odom_msg.pose.pose.orientation.x
+        qy=odom_msg.pose.pose.orientation.y
+        qz=odom_msg.pose.pose.orientation.z
+        qw=odom_msg.pose.pose.orientation.w
+        yaw= math.atan2(2*(qw*qz + qx*qy),1-2*(qy*qy +qz*qz))
+        vehicle_state = State(x=odom_msg.pose.pose.position.x,y=odom_msg.pose.pose.position.y,v=odom_msg.twist.twist.linear.x,yaw=yaw)
+        
 
         # TODO: Calculate the next reference trajectory for the next T steps
         #       with current vehicle pose.
         #       ref_x, ref_y, ref_yaw, ref_v are columns of self.waypoints
-        ref_path = self.calc_ref_trajectory(vehicle_state, ref_x, ref_y, ref_yaw, ref_v)
+        ref_x=self.waypoints[:,0]
+        ref_y=self.waypoints[:,1]
+        ref_yaw=self.waypoints[:,3]
+        ref_v=self.waypoints[:,2]
+        # pozițiile de referință distanțate cu viteza ACTUALĂ (minim 1 m/s), ca să fie unde poate ajunge mașina în 0.8 s;
+        # viteza de referință (rândul 2) rămâne cea din profil
+        v_now = np.full_like(ref_v, max(vehicle_state.v, 1.0))
+        ref_path = self.calc_ref_trajectory(vehicle_state, ref_x, ref_y, ref_yaw, v_now)
+        ref_path[2,:] = self.calc_ref_trajectory(vehicle_state, ref_x, ref_y, ref_yaw, ref_v)[2,:]
+        d=ref_path[3,:] - vehicle_state.yaw
+        d=np.arctan2(np.sin(d),np.cos(d))
+        ref_path[3,:]= vehicle_state.yaw + d
         x0 = [vehicle_state.x, vehicle_state.y, vehicle_state.v, vehicle_state.yaw]
 
         # TODO: solve the MPC control problem
@@ -180,6 +203,42 @@ class MPC(Node):
         # TODO: publish drive message.
         steer_output = self.odelta[0]
         speed_output = vehicle_state.v + self.oa[0] * self.config.DTK
+        self_pub=AckermannDriveStamped()
+        self_pub.drive.steering_angle=float(steer_output)
+        self_pub.drive.speed=float(speed_output)
+        self.drive_pub.publish(self_pub)
+
+        self.marker_pub.publish(self.make_points_marker(1,ref_path[0,:],ref_path[1,:],0.1,0.9,0.2))
+        if ox is not None:
+            self.marker_pub.publish(self.make_line_marker(2,ox,oy,1.0,0.2,0.2))
+
+    def make_marker(self, marker_id, marker_type, r, g, b):
+        m=Marker()
+        m.header.frame_id='map'
+        m.header.stamp=self.get_clock().now().to_msg()
+        m.ns='mpc'
+        m.id=marker_id
+        m.type=marker_type
+        m.action=Marker.ADD
+        m.pose.orientation.w=1.0
+        m.color.r, m.color.g, m.color.b, m.color.a = r, g, b, 1.0
+        return m
+
+    def make_line_marker(self, marker_id, xs, ys, r, g, b):
+        m=self.make_marker(marker_id,Marker.LINE_STRIP,r,g,b)
+        m.scale.x=0.05
+        m.points=[Point(x=float(px),y=float(py),z=0.0) for px,py in zip(xs,ys)]
+        return m
+
+    def make_points_marker(self, marker_id, xs, ys, r, g, b):
+        m=self.make_marker(marker_id,Marker.SPHERE_LIST,r,g,b)
+        m.scale.x=m.scale.y=m.scale.z=0.15
+        m.points=[Point(x=float(px),y=float(py),z=0.0) for px,py in zip(xs,ys)]
+        return m
+
+    def publish_path(self):
+        self.path_marker.header.stamp=self.get_clock().now().to_msg()
+        self.marker_pub.publish(self.path_marker)
 
     def mpc_prob_init(self):
         """
@@ -226,13 +285,14 @@ class MPC(Node):
         # TODO: fill in the objectives here, you should be using cvxpy.quad_form() somehwhere
 
         # TODO: Objective part 1: Influence of the control inputs: Inputs u multiplied by the penalty R
+        objective+=cvxpy.quad_form(cvxpy.vec(self.uk,order='F'),R_block)
 
         # TODO: Objective part 2: Deviation of the vehicle from the reference trajectory weighted by Q, including final Timestep T weighted by Qf
-
+        objective+=cvxpy.quad_form(cvxpy.vec(self.xk-self.ref_traj_k,order='F'),Q_block)
         # TODO: Objective part 3: Difference from one control input to the next control input weighted by Rd
-
+        objective+=cvxpy.quad_form(cvxpy.vec(cvxpy.diff(self.uk, axis=1),order='F'), Rd_block)
         # --------------------------------------------------------
-
+        
         # Constraints 1: Calculate the future vehicle behavior/states based on the vehicle dynamics model matrices
         # Evaluate vehicle Dynamics for next T timesteps
         A_block = []
@@ -286,12 +346,18 @@ class MPC(Node):
         #       Add dynamics constraints to the optimization problem
         #       This constraint should be based on a few variables:
         #       self.xk, self.Ak_, self.Bk_, self.uk, and self.Ck_
-        
+        constraints+=[cvxpy.vec(self.xk[:,1:],order='F')==self.Ak_ @(cvxpy.vec(self.xk[:,:-1],order='F'))+self.Bk_ @(cvxpy.vec(self.uk,order='F')) + self.Ck_]
+        constraints += [self.xk[:, 0] == self.x0k]
+        constraints += [self.xk[2,:]<=self.config.MAX_SPEED]
+        constraints += [self.xk[2,:]>=self.config.MIN_SPEED]
+        constraints += [cvxpy.abs(self.uk[0,:])<=self.config.MAX_ACCEL]
+        constraints += [cvxpy.abs(self.uk[1,:])<=self.config.MAX_STEER]
+        constraints += [cvxpy.abs(self.uk[1,1:]-self.uk[1,:-1])<= self.config.MAX_DSTEER * self.config.DTK]
         # TODO: Constraint part 2:
         #       Add constraints on steering, change in steering angle
         #       cannot exceed steering angle speed limit. Should be based on:
         #       self.uk, self.config.MAX_DSTEER, self.config.DTK
-
+        
         # TODO: Constraint part 3:
         #       Add constraints on upper and lower bounds of states and inputs
         #       and initial state constraint, should be based on:
@@ -423,7 +489,7 @@ class MPC(Node):
 
         # Solve the optimization problem in CVXPY
         # Solver selections: cvxpy.OSQP; cvxpy.GUROBI
-        self.MPC_prob.solve(solver=cvxpy.OSQP, verbose=False, warm_start=True)
+        self.MPC_prob.solve(solver=cvxpy.OSQP, verbose=False, warm_start=False)
 
         if (
             self.MPC_prob.status == cvxpy.OPTIMAL
