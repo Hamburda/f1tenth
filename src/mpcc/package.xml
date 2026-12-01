@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>mpcc</name>
+  <version>0.0.0</version>
+  <description>MPC cu model dinamic și MPCC (acados), dincolo de Lab 7</description>
+  <maintainer email="rares.hamburda@gmail.com">rares</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>nav_msgs</depend>
+  <depend>ackermann_msgs</depend>
+  <depend>ament_index_python</depend>
+  <depend>visualization_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <!-- casadi și acados_template sunt în venv (pip), nu chei rosdep -->
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

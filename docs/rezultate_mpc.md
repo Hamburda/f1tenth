@@ -43,6 +43,7 @@ Limite: MAX_SPEED 6.0, MAX_ACCEL 3.0, MAX_STEER 0.4189, MAX_DSTEER 180°/s.
 - rd_steer 200: virajul devine prea leneș, mașina taie curbele.
 - a_acc 6 / 4: accelerarea tare cât mașina încă virează depășește aderența (cercul de frecare) și o scoate pe exteriorul curbei la ieșire. a_acc 3 e și mai rapid, și curat.
 - max_decel: nu are efect real. Nodul trimite o viteză-țintă (v + a·DTK), iar regulatorul de viteză al simulatorului frânează cât poate (~8.7 m/s²), indiferent de frânarea planificată. Nepotrivirea predicție–realitate produce oscilații la frânare.
+- Viteza trimisă ca inversul regulatorului P al simulatorului (v + a/k, k = 4.76 la accelerare, 19.02 la frânare), ca mașina să facă exact accelerația planificată: mult mai prost decât v + a·DTK, abandonat. Reglajul (a_acc 3, max_accel 6) era făcut pe comportamentul vechi.
 - horizon 10 (1.0 s): oscilații pe tot turul; horizon 12 lovește peretele la start. Orizontul de 8 pași rămâne cel mai bun pentru modelul liniarizat.
 
 ## Configurația cea mai bună
