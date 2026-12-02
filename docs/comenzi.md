@@ -52,7 +52,7 @@ Alți parametri: `q_xy`, `q_yaw`, `r_steer`, `rd_steer`, `max_decel`, `horizon` 
 ## MPC neliniar cu model dinamic (pachetul `mpcc`, acados)
 Build: `colcon build --packages-select mpcc && source install/setup.bash`
 ```bash
-ros2 run mpcc validate_model                  # modelul dinamic față de simulator (5 scenarii)
+ros2 run mpcc validate_model                  # modelul dinamic față de simulator (8 scenarii)
 ros2 launch mpcc spielberg_nmpc_launch.py           # anvelope 'linear' în sim.yaml, ~27.0 s
 ros2 launch mpcc spielberg_nmpc_pacejka_launch.py   # anvelope 'pacejka' în sim.yaml, ~32.9 s
 ```
@@ -61,6 +61,21 @@ Reglaj (markere în Foxglove pe `/nmpc/markers`; rezultatele în `docs/rezultate
 ros2 run mpcc nmpc_node --ros-args -p track:=spielberg -p vmax:=12.0 -p a_lat:=10.0 -p a_brake:=3.0 -p a_acc:=3.0
 ```
 Alți parametri: `N`, `tf`, `w_xy`, `w_psi`, `w_v`, `w_v_delta`, `w_a`, `a_max`, `a_min`, `speed_mode`, `vehicle` (`f1tenth` / `fullscale`).
+
+## MPCC (pachetul `mpcc`, acados)
+Simulatorul pornit separat (Terminal 1), cu `tire_model: 'pacejka'` în `sim.yaml`. În Terminal 2:
+```bash
+cd ~/f1tenth && source .venv/bin/activate && source /opt/ros/jazzy/setup.bash
+colcon build --packages-select mpcc
+source install/setup.bash
+ros2 launch mpcc spielberg_mpcc_launch.py   # vs_max 20, N 40, tf 2.0, a_lat 9: ~28.75 s
+```
+Markere în Foxglove pe `/mpcc/markers`: linia de mijloc (gri), marginile pistei (albastru), predicția (roșu).
+Reglaj (rezultatele în `docs/rezultate_mpcc.md`):
+```bash
+ros2 run mpcc mpcc_node --ros-args -p track:=spielberg -p tire:=pacejka -p vs_max:=20.0 -p N:=40 -p tf:=2.0 -p a_lat:=9.0
+```
+Alți parametri: `w_c`, `w_l`, `w_vs`, `w_v_delta`, `w_a`, `a_max`, `a_min`, `margin`, `vehicle`.
 
 ## Anvelopele simulatorului
 În `sim.yaml`, `tire_model: 'linear'` (originalul) sau `'pacejka'` (plafonate la μ·F_z, realist; modificare locală,

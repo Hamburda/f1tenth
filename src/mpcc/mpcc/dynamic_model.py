@@ -88,8 +88,13 @@ def f_dyn(x, u, p):
     alpha_f=delta-beta-(lf*r)/v
     alpha_r=-beta+(lr*r)/v
     # TODO 4. forțele laterale F_yf, F_yr
-    F_yf=mu*C_Sf*F_zf*alpha_f
-    F_yr=mu*C_Sr*F_zr*alpha_r
+    if p['tire'] == 'pacejka':
+        C=p['pacejka_C']
+        F_yf=mu*F_zf*ca.sin(C*ca.atan(C_Sf/C * alpha_f))  
+        F_yr=mu*F_zr*ca.sin(C*ca.atan(C_Sr/C * alpha_r))
+    else: 
+        F_yf=mu*C_Sf*F_zf*alpha_f
+        F_yr=mu*C_Sr*F_zr*alpha_r
     # TODO 5. cele 7 derivate, în ordinea stărilor
     X_dot=v*ca.cos(psi+beta)
     Y_dot=v*ca.sin(psi+beta)

@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'validate_model = mpcc.validate_model:main',
             'nmpc_node = mpcc.nmpc_node:main',
+            'mpcc_node = mpcc.mpcc_node:main',
         ],
     },
 )

@@ -11,6 +11,12 @@ def load_xy(path):
     return np.loadtxt(path, delimiter=',', comments='#', usecols=(0, 1))
 
 
+def load_centerline(path):
+    """Linia de mijloc cu lățimile pistei (format TUM): x, y, w_right, w_left, cu ',' și comentarii '#'."""
+    data = np.loadtxt(path, delimiter=',', comments='#', usecols=(0, 1, 2, 3))
+    return data[:, :2], data[:, 2], data[:, 3]
+
+
 def compute_curvature(wp):
     p0 = np.roll(wp, 1, axis=0)
     p1 = wp
@@ -62,9 +68,11 @@ def speed_profile(wp, vmax, vmin, a_lat, a_brake, a_acc):
 class Track:
     """Traseu închis, parametrizat după lungimea de arc s."""
 
-    def __init__(self, xy, v):
+    def __init__(self, xy, v, w_right=None, w_left=None):
         self.xy = xy
         self.v = v
+        self.w_right = w_right
+        self.w_left = w_left
         seg = np.linalg.norm(np.roll(xy, -1, axis=0) - xy, axis=1)
         self.s = np.concatenate(([0.0], np.cumsum(seg)))  # s[i] = distanța până la punctul i; s[N] = lungimea
         self.length = self.s[-1]
@@ -90,6 +98,12 @@ class Track:
         xy = (1 - t)[..., None] * self.xy[i] + t[..., None] * self.xy[j]
         v = (1 - t) * self.v[i] + t * self.v[j]
         return xy, self.yaw[i], v
+
+    def widths(self, s):
+        """Lățimea pistei la dreapta și la stânga liniei de mijloc, la lungimea de arc s."""
+        s = np.mod(s, self.length)
+        i = np.clip(np.searchsorted(self.s, s, side='right') - 1, 0, len(self.xy) - 1)
+        return self.w_right[i], self.w_left[i]
 
     def reference(self, x, y, psi, v_now, N, dt, a_acc, v_min=1.0):
         """Referința pe orizont, N+1 puncte: X, Y, psi, v.
