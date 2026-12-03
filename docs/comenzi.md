@@ -77,6 +77,36 @@ ros2 run mpcc mpcc_node --ros-args -p track:=spielberg -p tire:=pacejka -p vs_ma
 ```
 Alți parametri: `w_c`, `w_l`, `w_vs`, `w_v_delta`, `w_a`, `a_max`, `a_min`, `margin`, `vehicle`.
 
+## SLAM (hartă cu `slam_toolbox`)
+Instalare, o singură dată, într-un terminal normal (cere parola): `sudo apt install -y ros-jazzy-slam-toolbox`.
+
+Terminal 1, simulatorul (Spielberg):
+```bash
+cd ~/f1tenth && source .venv/bin/activate && source /opt/ros/jazzy/setup.bash && source install/setup.bash
+ros2 launch f1tenth_gym_ros gym_bridge_launch.py
+```
+Terminal 2, SLAM-ul (harta pe `/slam_map`, ca să nu se suprapună cu `/map` din simulator):
+```bash
+cd ~/f1tenth && source .venv/bin/activate && source /opt/ros/jazzy/setup.bash && source install/setup.bash
+ros2 run slam_toolbox async_slam_toolbox_node --ros-args --params-file config/slam_spielberg.yaml -r map:=/slam_map
+```
+`slam_toolbox` e lifecycle node: pornește „unconfigured” și nu publică nimic până nu e activat. În alt terminal (cu ROS încărcat):
+```bash
+ros2 lifecycle set /slam_toolbox configure && ros2 lifecycle set /slam_toolbox activate
+```
+Terminal 3, tura de cartografiere cu gap follow, încet (o tură completă + ~20 m, apoi Ctrl+C):
+```bash
+cd ~/f1tenth && source .venv/bin/activate && source /opt/ros/jazzy/setup.bash && source install/setup.bash
+ros2 run gap_follow reactive_node --ros-args -p max_speed:=2.5
+```
+În Foxglove: topicul `/slam_map` în panoul 3D.
+
+La final oprește DOAR gap follow-ul (harta e în memoria SLAM-ului) și salvează harta din alt terminal:
+```bash
+mkdir -p ~/f1tenth/maps
+ros2 run nav2_map_server map_saver_cli -f ~/f1tenth/maps/spielberg_slam -t /slam_map
+```
+
 ## Anvelopele simulatorului
 În `sim.yaml`, `tire_model: 'linear'` (originalul) sau `'pacejka'` (plafonate la μ·F_z, realist; modificare locală,
 vezi `patches/README.md`). După schimbare: `colcon build` complet și repornești simulatorul.
